@@ -73,7 +73,9 @@ export interface FrameQueue {
   refresh: () => Promise<Frame[] | null>;
   /** Open a frame, asking first if the open one has unsaved boxes. */
   open: (frame: Frame, from?: Asker) => void;
-  step: (by: 1 | -1, from?: Asker) => void;
+  /** `saved` says the open frame was saved this instant, so its boxes
+   *  are not at risk even if the dirty flag has not caught up yet. */
+  step: (by: 1 | -1, from?: Asker, saved?: boolean) => void;
   /** True when there is a frame that way to step to. */
   canStep: (by: 1 | -1) => boolean;
   /** Answer the unsaved-boxes question: discard and move, or stay. */
@@ -232,9 +234,9 @@ export function useFrameQueue({
   const shown = onlyMisses ? frames.filter((f) => f.selection_reason === POSSIBLE_MISS) : frames;
   const index = shown.findIndex((f) => f.id === selectedFrameId);
 
-  function open(frame: Frame, from: Asker = "queue") {
+  function open(frame: Frame, from: Asker = "queue", saved = false) {
     if (frame.id === selectedFrameId) return;
-    if (dirty) {
+    if (dirty && !saved) {
       setPending({ frame, from });
       return;
     }
@@ -250,9 +252,9 @@ export function useFrameQueue({
     return shown[index + by];
   }
 
-  function step(by: 1 | -1, from: Asker = "queue") {
+  function step(by: 1 | -1, from: Asker = "queue", saved = false) {
     const next = neighbour(by);
-    if (next) open(next, from);
+    if (next) open(next, from, saved);
   }
 
   function canStep(by: 1 | -1): boolean {

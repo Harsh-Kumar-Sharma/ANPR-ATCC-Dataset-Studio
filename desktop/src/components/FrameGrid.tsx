@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { Frame } from "../types";
 import { IconX } from "../Icons";
@@ -21,6 +21,13 @@ interface Props {
  *  scroll offset, not a preference worth storing. */
 let lastOffset = 0;
 
+/** Which frames the sheet shows. Module-level for the same reason as
+ *  the offset: it must survive opening a frame and coming back. */
+type Show = "all" | "pending" | "labeled";
+let lastShow: Show = "all";
+
+const SHOW_LABELS: Record<Show, string> = { all: "All", pending: "To label", labeled: "Labelled" };
+
 /**
  * Every frame at once, as pictures.
  *
@@ -36,6 +43,18 @@ let lastOffset = 0;
  */
 function FrameGrid({ frames, selectedFrameId, onOpen, onClose }: Props) {
   const list = useRef<HTMLUListElement>(null);
+  const [show, setShowState] = useState<Show>(lastShow);
+  const counts: Record<Show, number> = {
+    all: frames.length,
+    pending: frames.filter((f) => f.status === "pending").length,
+    labeled: frames.filter((f) => f.status === "labeled").length,
+  };
+  const shown = show === "all" ? frames : frames.filter((f) => f.status === show);
+
+  function setShow(next: Show) {
+    lastShow = next;
+    setShowState(next);
+  }
   const selected = useRef<HTMLButtonElement>(null);
 
   // Come back where you left off. Labelling from the sheet is: pick
@@ -67,6 +86,20 @@ function FrameGrid({ frames, selectedFrameId, onOpen, onClose }: Props) {
     <div className="frame-grid">
       <div className="player-header">
         <h2>All frames ({frames.length})</h2>
+        {/* Finding the frames still to do among two hundred is the
+            usual question; the sheet answers it without scrolling. */}
+        <div className="frame-grid__filter" role="group" aria-label="Show frames">
+          {(Object.keys(SHOW_LABELS) as Show[]).map((option) => (
+            <button
+              key={option}
+              aria-pressed={show === option}
+              onClick={() => setShow(option)}
+              disabled={option !== "all" && counts[option] === 0 && show !== option}
+            >
+              {SHOW_LABELS[option]} <span>{counts[option]}</span>
+            </button>
+          ))}
+        </div>
         {onClose && (
           <button className="btn-ghost" onClick={onClose} title="Back to the frame being labelled">
             <IconX />
@@ -76,13 +109,16 @@ function FrameGrid({ frames, selectedFrameId, onOpen, onClose }: Props) {
 
       {frames.length === 0 ? (
         <p className="live-waiting">Nothing in the queue to show.</p>
+      ) : shown.length === 0 ? (
+        <p className="live-waiting">No {SHOW_LABELS[show].toLowerCase()} frames here.</p>
       ) : (
         <ul className="frame-grid__items" ref={list}>
-          {frames.map((frame) => (
+          {shown.map((frame) => (
             <li key={frame.id}>
               <button
                 ref={frame.id === selectedFrameId ? selected : undefined}
                 className={`frame-grid__item${frame.id === selectedFrameId ? " selected" : ""}`}
+                data-status={frame.status}
                 onClick={() => onOpen(frame)}
                 aria-label={`Label frame ${frame.frame_index}`}
               >

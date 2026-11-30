@@ -67,6 +67,12 @@ function drag(target: Element, from: [number, number], to: [number, number]) {
   fireEvent.mouseUp(window, { clientX: to[0], clientY: to[1] });
 }
 
+/** A press and release in one place: a click, which selects a box. */
+function click(target: Element, at: [number, number]) {
+  fireEvent.mouseDown(target, { button: 0, clientX: at[0], clientY: at[1] });
+  fireEvent.mouseUp(window, { clientX: at[0], clientY: at[1] });
+}
+
 function key(k: string, init: KeyboardEventInit = {}) {
   fireEvent.keyDown(window, { key: k, ...init });
 }
@@ -357,9 +363,10 @@ describe("LabelCanvas: editing", () => {
     expect(geometry(box())).toEqual([600, 0, 40, 40]);
   });
 
-  it("dragging a box's body moves it", async () => {
+  it("dragging the selected box's body moves it", async () => {
     renderCanvas();
     await waitFor(() => expect(screen.getAllByTestId("label-box")).toHaveLength(1));
+    click(box(), [60, 60]);
 
     // Grab at frame (120,120) [screen 60,60], release 20 screen px right and down.
     drag(box(), [60, 60], [80, 80]);
@@ -371,6 +378,7 @@ describe("LabelCanvas: editing", () => {
   it("moving a box clamps so it stays inside the frame", async () => {
     renderCanvas();
     await waitFor(() => expect(screen.getAllByTestId("label-box")).toHaveLength(1));
+    click(box(), [60, 60]);
 
     drag(box(), [60, 60], [900, 900]);
 
@@ -451,6 +459,7 @@ describe("LabelCanvas: editing", () => {
     renderCanvas();
     await waitFor(() => expect(screen.getAllByTestId("label-box")).toHaveLength(1));
     const before = geometry(box());
+    click(box(), [60, 60]);
 
     fireEvent.mouseDown(box(), { button: 0, clientX: 60, clientY: 60 });
     fireEvent.mouseMove(window, { clientX: 90, clientY: 90 });

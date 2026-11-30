@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setAuthToken } from "../src/api";
 import App from "../src/App";
@@ -80,6 +80,9 @@ describe("App: a source that has gone", () => {
     // held six tracks, and clicking one answered "Track not found".
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /open/i }));
+    // A project opens on its overview; the sources are one module over.
+    const nav = await screen.findByRole("navigation", { name: /modules/i });
+    fireEvent.click(within(nav).getByRole("button", { name: /sources/i }));
     await screen.findByText(/19415/);
 
     // The source goes, and the backend has no tracks left to report.

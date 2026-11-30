@@ -4,7 +4,23 @@
     {
       "name": "desktop-ui",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "desktop"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "desktop"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "studio-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:web",
+        "--prefix",
+        "desktop"
+      ],
       "port": 5173
     }
   ]

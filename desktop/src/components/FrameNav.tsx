@@ -24,7 +24,7 @@ interface Props {
  * taken: they nudge the selected box by a pixel.
  */
 function FrameNav({ queue, onShowGrid, compact = false }: Props) {
-  const { index, frames, pending } = queue;
+  const { index, frames, pending, progress } = queue;
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -59,6 +59,16 @@ function FrameNav({ queue, onShowGrid, compact = false }: Props) {
         </button>
         <span className="frame-nav__position" data-testid="frame-position">
           {index === -1 ? `${frames.length} frames` : `${index + 1} of ${frames.length}`}
+          {/* How much of the queue is done, under where you are in it. */}
+          {progress && progress.total > 0 && (
+            <span
+              className="frame-nav__done"
+              title={`${progress.labeled} of ${progress.total} labelled`}
+              aria-hidden="true"
+            >
+              <span style={{ width: `${(progress.labeled / progress.total) * 100}%` }} />
+            </span>
+          )}
         </span>
         <button
           aria-label="Next frame in the queue"

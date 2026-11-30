@@ -4271,3 +4271,1040 @@ label.toggle {
 .training-runs__download:hover {
   text-decoration: underline;
 }
+
+/* ======================================================================
+   Labelling canvas, second pass: colour per class, zoom and pan, a
+   view bar over the frame, and a side panel that lists what is on it.
+   ====================================================================== */
+
+.btn-icon {
+  padding: 0.3rem;
+  min-width: 28px;
+  height: 28px;
+  justify-content: center;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.btn-icon:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.btn-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.label-canvas__history {
+  display: inline-flex;
+  gap: 2px;
+  padding-right: 0.35rem;
+  margin-right: 0.1rem;
+  border-right: 1px solid var(--border);
+}
+
+.label-canvas__bar .label-canvas__history button {
+  padding: 0.3rem;
+  border-color: transparent;
+  background: transparent;
+}
+
+.label-canvas__bar .label-canvas__save {
+  font-weight: 600;
+}
+
+/* The stage is magnified with a transform from its top-left corner, so
+   the mouse mapping - the image's on-screen rectangle - stays right. */
+.label-canvas__viewport .label-canvas__stage {
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.label-canvas__viewport[data-pan="ready"] .label-canvas__stage,
+.label-canvas__viewport[data-pan="ready"] .label-canvas__overlay rect.label-canvas__box {
+  cursor: grab;
+}
+
+.label-canvas__viewport[data-pan="active"] .label-canvas__stage,
+.label-canvas__viewport[data-pan="active"] .label-canvas__overlay rect.label-canvas__box {
+  cursor: grabbing;
+}
+
+.label-canvas__overlay rect.label-canvas__box {
+  fill-opacity: 0.08;
+  stroke-width: 2;
+  transition: fill-opacity 0.1s ease;
+}
+
+.label-canvas__overlay rect.label-canvas__box:hover,
+.label-canvas__overlay rect.label-canvas__box[data-hovered="true"] {
+  fill-opacity: 0.2;
+  stroke-width: 3;
+}
+
+.label-canvas__overlay rect.label-canvas__box[data-selected="true"] {
+  fill-opacity: 0.22;
+  stroke-width: 3;
+}
+
+/* Still the model's: dashed until a person saves it. */
+.label-canvas__overlay rect.label-canvas__box[data-model="true"] {
+  stroke-dasharray: 7 4;
+}
+
+/* No class yet: white and dashed, so it reads as unfinished. */
+.label-canvas__overlay rect.label-canvas__box[data-unclassified="true"] {
+  stroke-dasharray: 4 3;
+  fill-opacity: 0.05;
+}
+
+.label-canvas__overlay[data-hidden="true"] g,
+.label-canvas__overlay[data-hidden="true"] rect.label-canvas__handle {
+  display: none;
+}
+
+.label-canvas__overlay .label-canvas__tag rect {
+  stroke: none;
+  fill-opacity: 0.92;
+  pointer-events: none;
+}
+
+.label-canvas__overlay text.label-canvas__class,
+.label-canvas__overlay text.label-canvas__score {
+  stroke: none;
+  paint-order: normal;
+  font-family: var(--font-sans);
+  font-weight: 650;
+  pointer-events: none;
+  user-select: none;
+}
+
+.label-canvas__overlay text.label-canvas__score {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.label-canvas__overlay rect.label-canvas__handle {
+  fill: #ffffff;
+  stroke: #111318;
+  stroke-width: 1;
+}
+
+.label-canvas__overlay rect.label-canvas__draft {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+/* Guide lines through the pointer. */
+.label-canvas__crosshair {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.label-canvas__crosshair line {
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+  mix-blend-mode: difference;
+}
+
+/* --- the view bar, over the frame ---------------------------------------- */
+
+.label-canvas__viewbar {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(17, 19, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.label-canvas__viewbar button {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 0.4rem;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #e5e7eb;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.label-canvas__viewbar button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+}
+
+.label-canvas__viewbar button[aria-pressed="true"],
+.label-canvas__viewbar button[aria-expanded="true"] {
+  background: rgba(111, 151, 255, 0.28);
+  color: #ffffff;
+}
+
+.label-canvas__viewbar button[data-off="true"] {
+  color: #9aa1ac;
+}
+
+.label-canvas__zoom {
+  min-width: 52px !important;
+}
+
+.label-canvas__viewbar-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.label-canvas__adjust {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: 230px;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: rgba(17, 19, 24, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e5e7eb;
+  font-size: 12px;
+}
+
+.label-canvas__adjust label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 0.5rem;
+}
+
+.label-canvas__adjust label span {
+  color: #9aa1ac;
+  font-variant-numeric: tabular-nums;
+}
+
+.label-canvas__adjust input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #6f97ff;
+}
+
+.label-canvas__adjust button {
+  align-self: flex-end;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+
+.label-canvas__notice {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(17, 19, 24, 0.88);
+  color: #f3f4f6;
+  font-size: 12.5px;
+  font-weight: 550;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  animation: label-canvas-notice 0.18s ease-out;
+}
+
+@keyframes label-canvas-notice {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+/* --- the side panel -------------------------------------------------------- */
+
+.label-canvas__side {
+  width: 300px;
+  gap: 0.55rem;
+}
+
+@media (max-width: 1100px) {
+  .label-canvas__side {
+    width: 250px;
+  }
+}
+
+.label-canvas__side-title--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.label-canvas__side-note {
+  margin-top: -0.25rem;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.label-canvas__swatch {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.4rem;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  vertical-align: -1px;
+}
+
+.label-canvas__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.label-canvas__facts > span {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+}
+
+.label-canvas__facts .label-canvas__facts-model {
+  color: var(--accent);
+  border-color: var(--accent-muted-border);
+  background: var(--accent-muted-bg);
+}
+
+.label-canvas__facts .label-canvas__facts-small {
+  color: var(--warning);
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+}
+
+.label-canvas__class-filter {
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.label-canvas__classes,
+.label-canvas__objects {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.label-canvas__classes {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.label-canvas__class-chip,
+.label-canvas__objects button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.label-canvas__class-chip:hover:not(:disabled),
+.label-canvas__objects button:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: transparent;
+}
+
+.label-canvas__class-chip[data-current="true"],
+.label-canvas__objects button[data-selected="true"] {
+  background: var(--accent-muted-bg);
+  border-color: var(--accent-muted-border);
+  font-weight: 650;
+}
+
+/* The class new boxes start as, when nothing is selected. */
+.label-canvas__class-chip[data-draw="true"] {
+  border-color: var(--accent-muted-border);
+  border-style: dashed;
+}
+
+.label-canvas__class-name,
+.label-canvas__object-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label-canvas__class-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.label-canvas__class-chip .kbd {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.label-canvas__objects {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.label-canvas__object-plate {
+  margin-left: 0.4rem;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #fde68a;
+  color: #111318;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.label-canvas__object-model,
+.label-canvas__object-size {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.label-canvas__object-model {
+  padding: 0 5px;
+  border-radius: 4px;
+  color: var(--accent);
+  background: var(--accent-muted-bg);
+}
+
+.label-canvas__clear {
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+}
+
+.label-canvas__clear:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.label-canvas__help {
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.label-canvas__help summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.label-canvas__help summary::-webkit-details-marker {
+  display: none;
+}
+
+.label-canvas__help summary .kbd {
+  margin-left: auto;
+}
+
+.label-canvas__help .label-canvas__shortcuts {
+  margin-top: 0.55rem;
+}
+
+/* --- where you are in the queue ------------------------------------------- */
+
+.frame-nav__position {
+  position: relative;
+}
+
+.frame-nav__done {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--bg-surface-2);
+  overflow: hidden;
+}
+
+.frame-nav__done > span {
+  display: block;
+  height: 100%;
+  background: var(--success);
+}
+
+/* ======================================================================
+   The module list folds down to icons.
+   ====================================================================== */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  transition: width 0.15s ease;
+}
+
+.sidebar--collapsed {
+  width: 60px;
+}
+
+.sidebar--collapsed .module-nav {
+  padding: 0.9rem 0.45rem;
+}
+
+.sidebar--collapsed .module-nav button {
+  justify-content: center;
+  padding: 0.62rem 0;
+}
+
+.sidebar--collapsed .module-nav button span {
+  display: none;
+}
+
+.sidebar--collapsed .module-nav button.selected::before {
+  left: -0.45rem;
+}
+
+.sidebar__fold {
+  margin: auto 0.65rem 0.75rem;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.sidebar__fold:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.sidebar--collapsed .sidebar__fold {
+  margin: auto 0.45rem 0.75rem;
+  justify-content: center;
+}
+
+/* ======================================================================
+   Project overview: the numbers from four modules on one page.
+   ====================================================================== */
+
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.overview__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.overview__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.85rem 1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.overview__tile-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.overview__tile-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.overview__tile-value small {
+  margin-left: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.overview__tile[data-tone="success"] .overview__tile-value {
+  color: var(--success);
+}
+
+.overview__tile[data-tone="accent"] .overview__tile-value {
+  color: var(--accent);
+}
+
+.overview__tile-meter {
+  height: 5px;
+  margin: 0.15rem 0;
+  border-radius: 3px;
+  background: var(--bg-surface-2);
+  overflow: hidden;
+}
+
+.overview__tile-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--success);
+}
+
+.overview__tile-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.overview__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .overview__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.overview__card {
+  padding: 1rem 1.1rem;
+}
+
+.overview__card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.overview__card-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.95rem;
+}
+
+.overview__card-head h2 svg {
+  color: var(--text-muted);
+}
+
+.overview__card-head .btn-ghost {
+  padding: 0.3rem 0.6rem;
+  font-size: 12.5px;
+  color: var(--accent);
+}
+
+.overview__empty {
+  padding: 0.75rem 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.overview__sources,
+.overview__classes,
+.overview__jobs,
+.overview__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.overview__sources li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) 74px 78px;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.overview__sources li:first-child {
+  border-top: none;
+}
+
+.overview__source-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.overview__source-name span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.overview__source-type {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.overview__stack {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--bg-surface-2);
+}
+
+.overview__stack span {
+  flex-basis: 0;
+  min-width: 0;
+}
+
+.overview__stack-done {
+  background: var(--success);
+}
+
+.overview__stack-todo {
+  background: var(--accent-muted-border);
+}
+
+.overview__stack-aside {
+  background: var(--border-strong);
+}
+
+.overview__source-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview__source-count small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.overview__sources button {
+  justify-content: center;
+  padding: 0.35rem 0.6rem;
+}
+
+.overview__legend {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.6rem;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.overview__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.overview__legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.overview__steps {
+  gap: 0.6rem;
+  counter-reset: step;
+}
+
+.overview__steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.65rem 0.75rem 0.65rem 2.2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-2);
+  counter-increment: step;
+}
+
+.overview__steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0.7rem;
+  top: 0.68rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+.overview__steps p {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.overview__steps button {
+  padding: 0.25rem 0.65rem;
+  font-size: 12.5px;
+  color: var(--accent);
+  border-color: var(--accent-muted-border);
+  background: var(--bg-surface);
+}
+
+.overview__classes {
+  gap: 0.35rem;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.overview__classes li {
+  display: grid;
+  grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 13px;
+}
+
+.overview__class-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview__class-name i {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.overview__class-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-surface-2);
+  overflow: hidden;
+}
+
+.overview__class-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.overview__class-count {
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview__classes li[data-thin="true"] .overview__class-count {
+  color: var(--warning);
+}
+
+.overview__warning {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+  font-size: 12.5px;
+  color: var(--warning);
+}
+
+.overview__live {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-muted-bg);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.overview__jobs li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.overview__jobs li:first-child {
+  border-top: none;
+}
+
+.overview__job-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.overview__job-dot--running,
+.overview__job-dot--pending {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-muted-bg);
+}
+
+.overview__job-dot--succeeded {
+  background: var(--success);
+}
+
+.overview__job-dot--failed {
+  background: var(--danger);
+}
+
+.overview__job-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.overview__job-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--text-muted);
+}
+
+.overview__job-when {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- the contact sheet's filter -------------------------------------------- */
+
+.frame-grid .player-header {
+  gap: 0.75rem;
+}
+
+.frame-grid__filter {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+}
+
+.frame-grid__filter button {
+  padding: 0.22rem 0.6rem;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.frame-grid__filter button span {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.frame-grid__filter button[aria-pressed="true"] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Done frames are marked on the picture itself, so the sheet shows at a
+   glance which stretch of the clip is finished. */
+.frame-grid__item[data-status="labeled"]::after {
+  content: "✓";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.frame-grid__item[data-status="labeled"] img {
+  opacity: 0.8;
+}

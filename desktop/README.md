@@ -17,6 +17,18 @@ npm run dev
 
 Starts the Vite dev server and launches Electron pointed at it.
 
+## Run as the web app
+
+```bash
+npm run dev:web
+```
+
+The deployed web app's shape in a plain browser, with no Electron
+window: open http://localhost:5173. The API is served under `/api` on
+the same origin and proxied to the backend at `http://127.0.0.1:8000`,
+the way `deploy/nginx.conf` does it. Point it at another backend with
+`STUDIO_API`, for example `STUDIO_API=http://127.0.0.1:8090/api npm run dev:web`.
+
 ## Type-check and build
 
 ```bash

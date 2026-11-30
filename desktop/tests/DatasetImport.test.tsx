@@ -215,6 +215,24 @@ describe("LabelCanvas: an imported frame", () => {
     expect(await screen.findByText(/1 from the model/i)).toBeInTheDocument();
   });
 
+  it("saves the model's boxes as they are, from the button or S", async () => {
+    // The commonest answer is "the model got it right", and Save used to
+    // stay disabled until something on the frame had been changed.
+    vi.spyOn(api, "getFrameAnnotations").mockResolvedValue([modelBox("model")]);
+    const save = vi.spyOn(api, "saveFrameAnnotations").mockResolvedValue([modelBox("human")]);
+
+    render(<LabelCanvas project={project} frame={frame} />);
+    await screen.findByText(/1 from the model/i);
+
+    const button = screen.getByRole("button", { name: "Save" });
+    expect(button).toBeEnabled();
+    fireEvent.keyDown(window, { key: "s" });
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][1]).toEqual([expect.objectContaining({ id: "a-model", class_id: 2 })]);
+    await waitFor(() => expect(screen.queryByText(/from the model/i)).not.toBeInTheDocument());
+  });
+
   it("stops saying so once a person has saved them", async () => {
     vi.spyOn(api, "getFrameAnnotations").mockResolvedValue([modelBox("human")]);
 

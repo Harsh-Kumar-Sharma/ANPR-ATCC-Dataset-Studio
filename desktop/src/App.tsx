@@ -21,6 +21,7 @@ import TaskBar from "./components/TaskBar";
 import TaskManager from "./components/TaskManager";
 import { taskSourceName } from "./components/taskBits";
 import UserMenu from "./components/UserMenu";
+import ProjectOverview, { type OverviewTarget } from "./components/ProjectOverview";
 import ProjectPicker from "./components/ProjectPicker";
 import RtspPanel from "./components/RtspPanel";
 import SchemaBanner from "./components/SchemaBanner";
@@ -28,18 +29,31 @@ import SourcePanel from "./components/SourcePanel";
 import TrackBrowser from "./components/TrackBrowser";
 import TrackReview from "./components/TrackReview";
 import VideoPlayer from "./components/VideoPlayer";
-import { IconArrowLeft, IconBox, IconBroadcast, IconChart, IconCheck, IconFilm, IconFolder, IconInbox } from "./Icons";
+import {
+  IconArrowLeft,
+  IconBox,
+  IconBroadcast,
+  IconChart,
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+  IconFilm,
+  IconFolder,
+  IconHome,
+  IconInbox,
+} from "./Icons";
 import { readPlace, writePlace } from "./location";
 import { sourceLabel } from "./sourceLabel";
 import { useFrameQueue } from "./useFrameQueue";
 import { useJobs } from "./useJobs";
 import type { Frame, LabelingTask, Project, Source, Track } from "./types";
 
-type Tab = "workflow" | "label" | "live" | "dataset" | "insights" | "tasks";
+type Tab = "overview" | "workflow" | "label" | "live" | "dataset" | "insights" | "tasks";
 /** What the open module is showing: its own page, or one item in it. */
 type MainView = "home" | "review" | "player" | "label";
 
 const TABS: { id: Tab; label: string; icon: JSX.Element }[] = [
+  { id: "overview", label: "Overview", icon: <IconHome /> },
   { id: "workflow", label: "Sources", icon: <IconFilm /> },
   { id: "label", label: "Label", icon: <IconCheck /> },
   { id: "live", label: "Live", icon: <IconBroadcast /> },
@@ -51,11 +65,34 @@ const TABS: { id: Tab; label: string; icon: JSX.Element }[] = [
 /** A user labels what they are given, and that is all they see. */
 const USER_TABS: typeof TABS = [{ id: "tasks", label: "My tasks", icon: <IconInbox /> }];
 
+/** Whether the module list is folded down to its icons. A preference of
+ *  this machine's, like the canvas's view: kept in browser storage. */
+const NAV_COLLAPSED_KEY = "anpr:nav-collapsed";
+
+function readNavCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(NAV_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeNavCollapsed(collapsed: boolean): void {
+  try {
+    if (collapsed) window.localStorage.setItem(NAV_COLLAPSED_KEY, "1");
+    else window.localStorage.removeItem(NAV_COLLAPSED_KEY);
+  } catch {
+    // Private mode or storage full: it will just not be remembered.
+  }
+}
+
 function Studio() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const tabs = isAdmin ? TABS : USER_TABS;
-  const homeTab: Tab = isAdmin ? "workflow" : "tasks";
+  // An admin opens a project on its overview: how far along it is, and
+  // what to do next.
+  const homeTab: Tab = isAdmin ? "overview" : "tasks";
   const [project, setProject] = useState<Project | null>(null);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
@@ -77,6 +114,16 @@ function Studio() {
   const [queueVersion, setQueueVersion] = useState(0);
   // Bumped by the class editor so anything showing classes reloads them.
   const [classesVersion, setClassesVersion] = useState(0);
+  // The module list folded to icons, for more room - most of all on
+  // the labelling canvas, where every pixel of width is frame.
+  const [navCollapsed, setNavCollapsed] = useState(readNavCollapsed);
+
+  function toggleNav() {
+    setNavCollapsed((collapsed) => {
+      writeNavCollapsed(!collapsed);
+      return !collapsed;
+    });
+  }
   const {
     jobs,
     activeJobs,
@@ -213,7 +260,7 @@ function Studio() {
   /** Clicking a source's name goes to its frames, and only its
    *  frames. The open frame is cleared: it probably belongs to a
    *  different clip, and leaving it on screen contradicts the list. */
-  function labelSource(source: Source) {
+  function labelSource(source: Pick<Source, "id">) {
     setLabelSourceId(source.id);
     setLabelFrame(null);
     setLabelDirty(false);
@@ -415,6 +462,8 @@ function Studio() {
             onDirtyChange={setLabelDirty}
             onRejected={moveOnFromFrame}
             onDeleted={moveOnFromFrame}
+            onStep={(by) => frameQueue.step(by, "canvas")}
+            onAdvance={() => frameQueue.step(1, "canvas", true)}
             nav={<FrameNav queue={frameQueue} onShowGrid={() => setMainView("home")} compact />}
           />
         </div>
@@ -570,6 +619,21 @@ function Studio() {
         </div>
       </ModulePage>
     );
+  } else if (tab === "overview") {
+    page = (
+      <ModulePage title={project.name} subtitle="Where this project stands, and what to do next.">
+        <ProjectOverview
+          project={project}
+          jobs={jobs}
+          refreshKey={queueVersion}
+          onLabelSource={(sourceId) => labelSource({ id: sourceId })}
+          onOpen={(target: OverviewTarget) => {
+            setTab(target);
+            setMainView("home");
+          }}
+        />
+      </ModulePage>
+    );
   } else if (tab === "dataset") {
     page = (
       <ModulePage title="Dataset" subtitle="Export versions, train models, and manage classes and disk.">
@@ -620,13 +684,15 @@ function Studio() {
       <SchemaBanner onUpgraded={() => setQueueVersion((v) => v + 1)} />
       <AppHeader project={project} onProjects={() => handleSelectProject(null)} />
       <div className="app-shell__body">
-        <aside className="sidebar">
+        <aside className={`sidebar${navCollapsed ? " sidebar--collapsed" : ""}`}>
           <nav className="module-nav" aria-label="Modules">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 className={tab === t.id ? "selected" : ""}
                 aria-current={tab === t.id ? "page" : undefined}
+                title={navCollapsed ? t.label : undefined}
+                aria-label={t.label}
                 onClick={() => {
                   // Clicking the open module again goes back to its list.
                   if (t.id === "tasks" && tab === "tasks") closeTask();
@@ -638,6 +704,15 @@ function Studio() {
               </button>
             ))}
           </nav>
+          <button
+            className="sidebar__fold"
+            onClick={toggleNav}
+            aria-label={navCollapsed ? "Expand the module list" : "Collapse the module list"}
+            title={navCollapsed ? "Expand" : "Collapse to icons"}
+          >
+            {navCollapsed ? <IconChevronRight /> : <IconChevronLeft />}
+            {!navCollapsed && <span>Collapse</span>}
+          </button>
         </aside>
         <main className={`main-panel${labelling ? " main-panel--fixed" : ""}`}>
           <JobIndicator activeJobs={activeJobs} />

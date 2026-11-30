@@ -125,3 +125,20 @@ describe("FrameGrid: coming back to where you were", () => {
     intoView.mockRestore();
   });
 });
+
+describe("FrameGrid: showing only some frames", () => {
+  it("narrows the sheet to the frames still to label, or the done ones", () => {
+    const { container } = render(<FrameGrid frames={many} selectedFrameId={null} onOpen={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /to label 3/i }));
+    expect(container.querySelectorAll("img")).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole("button", { name: /labelled 1/i }));
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /label frame 14/i })).toHaveAttribute("data-status", "labeled");
+
+    // Back to everything, which the next test (and the next visit) expects.
+    fireEvent.click(screen.getByRole("button", { name: /all 4/i }));
+    expect(container.querySelectorAll("img")).toHaveLength(4);
+  });
+});
