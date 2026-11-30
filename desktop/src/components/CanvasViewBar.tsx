@@ -23,8 +23,9 @@ interface Props {
  * How the frame is being looked at: zoom, what is drawn over it, and
  * brightness and contrast for night footage and headlight glare.
  *
- * Floats over the frame's corner rather than taking a toolbar row:
- * every row above the frame is height the frame does not get.
+ * A slim strip under the frame. It used to float over the frame's
+ * corner to save the height, and hid whatever was there - on gantry
+ * footage, often the plate.
  */
 function CanvasViewBar({
   zoomPercent,
@@ -138,6 +139,10 @@ function CanvasViewBar({
           <button onClick={() => onAdjust({ brightness: 1, contrast: 1 })}>Reset</button>
         </div>
       )}
+      <span className="label-canvas__viewbar-hint">
+        <span className="kbd">wheel</span> zoom · <span className="kbd">Space</span>+drag pan ·{" "}
+        <span className="kbd">?</span> shortcuts
+      </span>
     </div>
   );
 }

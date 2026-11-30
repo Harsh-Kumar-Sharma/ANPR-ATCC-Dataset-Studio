@@ -1332,117 +1332,137 @@ function LabelCanvas({
       )}
 
       <div className="label-canvas__body">
-        {/* The frame is fitted into whatever space is left, so the page
-            never scrolls and the next frame lands in the same place. */}
-        <div
-          className="label-canvas__viewport"
-          ref={viewportRef}
-          data-pan={spaceHeld || panning ? (panning ? "active" : "ready") : undefined}
-        >
+        <div className="label-canvas__main">
+          {/* The frame is fitted into whatever space is left, so the page
+              never scrolls and the next frame lands in the same place. */}
           <div
-            className="label-canvas__stage"
-            data-testid="label-stage"
-            ref={stageRef}
-            onMouseDown={startStage}
-            style={
-              fitted
-                ? {
-                    width: fitted.width,
-                    height: fitted.height,
-                    transform:
-                      view.scale > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.scale})` : undefined,
-                  }
-                : undefined
-            }
+            className="label-canvas__viewport"
+            ref={viewportRef}
+            data-pan={spaceHeld || panning ? (panning ? "active" : "ready") : undefined}
           >
-            <img
-              ref={imgRef}
-              src={api.fullFrameImageUrl(frame.id)}
-              alt={`Frame ${frame.frame_index}`}
-              draggable={false}
-              style={imageFilter ? { filter: imageFilter } : undefined}
-              onError={() => setImageFailed(true)}
-              onLoad={() => setImageFailed(false)}
-            />
-            <svg
-              className="label-canvas__overlay"
-              viewBox={`0 0 ${frame.width} ${frame.height}`}
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              data-hidden={boxesHidden ? "true" : undefined}
+            <div
+              className="label-canvas__stage"
+              data-testid="label-stage"
+              ref={stageRef}
+              onMouseDown={startStage}
+              style={
+                fitted
+                  ? {
+                      width: fitted.width,
+                      height: fitted.height,
+                      transform:
+                        view.scale > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.scale})` : undefined,
+                    }
+                  : undefined
+              }
             >
-              {boxes.map((box, index) => {
-                const color = colorOf(box.class_id);
-                return (
-                  <g key={box.id ?? `new-${index}`}>
-                    <rect
-                      className="label-canvas__box"
-                      data-testid="label-box"
-                      data-selected={index === selected}
-                      data-hovered={index === hovered ? "true" : undefined}
-                      data-model={box.model ? "true" : undefined}
-                      data-unclassified={box.class_id === null ? "true" : undefined}
-                      x={box.bbox_json[0]}
-                      y={box.bbox_json[1]}
-                      width={box.bbox_json[2] - box.bbox_json[0]}
-                      height={box.bbox_json[3] - box.bbox_json[1]}
-                      style={{ stroke: color, fill: color }}
-                      onMouseDown={(e) => startMove(e, index)}
-                    />
-                    {Object.keys(box.attributes ?? {}).length > 0 && (
-                      // Otherwise the only way to find out which of four
-                      // vehicles already has a plate on it is to click all
-                      // four.
-                      <circle
-                        className="label-canvas__has-attributes"
-                        data-testid="label-has-attributes"
-                        cx={box.bbox_json[2] - labelSize * 0.4}
-                        cy={box.bbox_json[1] + labelSize * 0.4}
-                        r={labelSize * 0.22}
-                      />
-                    )}
-                    {prefs.labels && tag(box, color)}
-                  </g>
-                );
-              })}
-              {selectedBox &&
-                selected !== null &&
-                (() => {
-                  const points = handlePoints(selectedBox.bbox_json);
-                  return HANDLES.map((handle) => {
-                    const [hx, hy] = points[handle];
-                    return (
+              <img
+                ref={imgRef}
+                src={api.fullFrameImageUrl(frame.id)}
+                alt={`Frame ${frame.frame_index}`}
+                draggable={false}
+                style={imageFilter ? { filter: imageFilter } : undefined}
+                onError={() => setImageFailed(true)}
+                onLoad={() => setImageFailed(false)}
+              />
+              <svg
+                className="label-canvas__overlay"
+                viewBox={`0 0 ${frame.width} ${frame.height}`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                data-hidden={boxesHidden ? "true" : undefined}
+              >
+                {boxes.map((box, index) => {
+                  const color = colorOf(box.class_id);
+                  return (
+                    <g key={box.id ?? `new-${index}`}>
                       <rect
-                        key={handle}
-                        className="label-canvas__handle"
-                        data-testid="label-handle"
-                        data-handle={handle}
-                        x={hx - handleSize / 2}
-                        y={hy - handleSize / 2}
-                        width={handleSize}
-                        height={handleSize}
-                        onMouseDown={(e) => startResize(e, selected, handle)}
+                        className="label-canvas__box"
+                        data-testid="label-box"
+                        data-selected={index === selected}
+                        data-hovered={index === hovered ? "true" : undefined}
+                        data-model={box.model ? "true" : undefined}
+                        data-unclassified={box.class_id === null ? "true" : undefined}
+                        x={box.bbox_json[0]}
+                        y={box.bbox_json[1]}
+                        width={box.bbox_json[2] - box.bbox_json[0]}
+                        height={box.bbox_json[3] - box.bbox_json[1]}
+                        style={{ stroke: color, fill: color }}
+                        onMouseDown={(e) => startMove(e, index)}
                       />
-                    );
-                  });
-                })()}
-              {draftBox && (
-                <rect
-                  className="label-canvas__draft"
-                  data-testid="label-draft"
-                  x={draftBox[0]}
-                  y={draftBox[1]}
-                  width={draftBox[2] - draftBox[0]}
-                  height={draftBox[3] - draftBox[1]}
-                  style={{ stroke: colorOf(validDrawClass) }}
-                />
-              )}
-            </svg>
-            <CanvasCrosshair stage={stageRef} image={imgRef} frame={frame} enabled={!spaceHeld && !panning} />
+                      {Object.keys(box.attributes ?? {}).length > 0 && (
+                        // Otherwise the only way to find out which of four
+                        // vehicles already has a plate on it is to click all
+                        // four.
+                        <circle
+                          className="label-canvas__has-attributes"
+                          data-testid="label-has-attributes"
+                          cx={box.bbox_json[2] - labelSize * 0.4}
+                          cy={box.bbox_json[1] + labelSize * 0.4}
+                          r={labelSize * 0.22}
+                        />
+                      )}
+                      {prefs.labels && tag(box, color)}
+                    </g>
+                  );
+                })}
+                {selectedBox &&
+                  selected !== null &&
+                  (() => {
+                    const points = handlePoints(selectedBox.bbox_json);
+                    return HANDLES.map((handle) => {
+                      const [hx, hy] = points[handle];
+                      return (
+                        <rect
+                          key={handle}
+                          className="label-canvas__handle"
+                          data-testid="label-handle"
+                          data-handle={handle}
+                          x={hx - handleSize / 2}
+                          y={hy - handleSize / 2}
+                          width={handleSize}
+                          height={handleSize}
+                          onMouseDown={(e) => startResize(e, selected, handle)}
+                        />
+                      );
+                    });
+                  })()}
+                {draftBox && (
+                  <rect
+                    className="label-canvas__draft"
+                    data-testid="label-draft"
+                    x={draftBox[0]}
+                    y={draftBox[1]}
+                    width={draftBox[2] - draftBox[0]}
+                    height={draftBox[3] - draftBox[1]}
+                    style={{ stroke: colorOf(validDrawClass) }}
+                  />
+                )}
+              </svg>
+              <CanvasCrosshair stage={stageRef} image={imgRef} frame={frame} enabled={!spaceHeld && !panning} />
+            </div>
+
+            {notice && (
+              <div className="label-canvas__notice" role="status">
+                {notice}
+              </div>
+            )}
+
+            {imageFailed && (
+              <div className="label-canvas__image-error" role="alert">
+                <IconAlert />
+                <p>
+                  This frame's image could not be loaded. The server makes it from the video the first time it is opened,
+                  so this usually means its disk is full or the source video is missing. Free some space (Dataset →
+                  Storage), then open the frame again.
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* How the frame is being looked at, over its bottom corner
-              where it covers the least road. */}
+          {/* How the frame is being looked at, in a strip under it. It
+              used to float over the frame's corner, where it hid whatever
+              was there - on gantry footage, often a plate box. */}
           <CanvasViewBar
             zoomPercent={zoomPercent}
             canZoomOut={view.scale > 1}
@@ -1459,23 +1479,6 @@ function LabelCanvas({
             contrast={prefs.contrast}
             onAdjust={updatePrefs}
           />
-
-          {notice && (
-            <div className="label-canvas__notice" role="status">
-              {notice}
-            </div>
-          )}
-
-          {imageFailed && (
-            <div className="label-canvas__image-error" role="alert">
-              <IconAlert />
-              <p>
-                This frame's image could not be loaded. The server makes it from the video the first time it is opened,
-                so this usually means its disk is full or the source video is missing. Free some space (Dataset →
-                Storage), then open the frame again.
-              </p>
-            </div>
-          )}
         </div>
 
         {/* Beside the frame rather than under it: choosing a box must

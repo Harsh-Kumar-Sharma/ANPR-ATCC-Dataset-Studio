@@ -5308,3 +5308,71 @@ label.toggle {
 .frame-grid__item[data-status="labeled"] img {
   opacity: 0.8;
 }
+
+/* ======================================================================
+   The view bar sits under the frame, not over it: floating over the
+   corner, it covered whatever box was there.
+   ====================================================================== */
+
+.label-canvas__main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.label-canvas__main .label-canvas__viewbar {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  z-index: 5;
+  flex-shrink: 0;
+  padding: 3px 6px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: none;
+}
+
+.label-canvas__main .label-canvas__viewbar button {
+  color: var(--text-secondary);
+}
+
+.label-canvas__main .label-canvas__viewbar button:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.label-canvas__main .label-canvas__viewbar button[aria-pressed="true"],
+.label-canvas__main .label-canvas__viewbar button[aria-expanded="true"] {
+  background: var(--accent-muted-bg);
+  color: var(--accent);
+}
+
+.label-canvas__main .label-canvas__viewbar button[data-off="true"] {
+  color: var(--text-muted);
+}
+
+.label-canvas__main .label-canvas__viewbar-sep {
+  background: var(--border);
+}
+
+.label-canvas__viewbar-hint {
+  margin-left: auto;
+  padding-right: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* The panel scrolls as a whole. Its lists used to give way instead -
+   the classes down to one row, the objects list cut in half - because
+   a scrolling child in a column is allowed to shrink. */
+.label-canvas__side > * {
+  flex-shrink: 0;
+}
